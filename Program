@@ -1,0 +1,128 @@
+package blood;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+import java.sql.*;
+
+public class Blood extends JFrame implements ActionListener {
+
+    JTextField nameField, contactField;
+    JComboBox<String> bloodGroupBox;
+    JButton addBtn, removeBtn, viewBtn;
+    Connection con;
+
+    Blood() {
+
+        setTitle("Blood Donation Management System");
+        setSize(450, 250);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+
+        nameField = new JTextField(12);
+        contactField = new JTextField(12);
+        bloodGroupBox = new JComboBox<>(new String[]{"A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"});
+
+        addBtn = new JButton("Register Donor");
+        removeBtn = new JButton("Remove Donor");
+        viewBtn = new JButton("View Donors");
+
+        setLayout(new GridLayout(4, 2, 10, 15));
+
+        add(new JLabel("Donor Name:"));
+        add(nameField);
+
+        add(new JLabel("Blood Group:"));
+        add(bloodGroupBox);
+
+        add(new JLabel("Contact Number:"));
+        add(contactField);
+
+        add(addBtn);
+        add(removeBtn);
+        add(viewBtn);
+
+        addBtn.addActionListener(this);
+        removeBtn.addActionListener(this);
+        viewBtn.addActionListener(this);
+
+        connectDB();
+        setVisible(true);
+    }
+
+    void connectDB() {
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+            con = DriverManager.getConnection(
+                    "jdbc:mysql://localhost:3306/blooddb",
+                    "root",
+                    "Harini@2006"
+            );
+            JOptionPane.showMessageDialog(this, "Database Connected Successfully!");
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "DB Error: " + e.getMessage());
+        }
+    }
+
+    public void actionPerformed(ActionEvent e) {
+
+        if (e.getSource() == addBtn) {
+            try {
+                PreparedStatement ps = con.prepareStatement(
+                        "INSERT INTO donors(donor_name, blood_group, contact, status) VALUES (?, ?, ?, 'ACTIVE')");
+                ps.setString(1, nameField.getText());
+                ps.setString(2, (String) bloodGroupBox.getSelectedItem());
+                ps.setString(3, contactField.getText());
+
+                ps.executeUpdate();
+                JOptionPane.showMessageDialog(this, "Donor Registered Successfully!");
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage());
+            }
+        }
+
+        if (e.getSource() == removeBtn) {
+            try {
+                PreparedStatement ps = con.prepareStatement(
+                        "UPDATE donors SET status='REMOVED' WHERE donor_name=?");
+                ps.setString(1, nameField.getText());
+
+                int rows = ps.executeUpdate();
+                if (rows > 0)
+                    JOptionPane.showMessageDialog(this, "Donor Removed!");
+                else
+                    JOptionPane.showMessageDialog(this, "Donor Not Found!");
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage());
+            }
+        }
+
+        if (e.getSource() == viewBtn) {
+            try {
+                Statement st = con.createStatement();
+                ResultSet rs = st.executeQuery("SELECT * FROM donors");
+
+                StringBuilder data = new StringBuilder("ID\tName\tBlood Group\tStatus\n");
+                data.append("--------------------------------------------\n");
+
+                while (rs.next()) {
+                    data.append(rs.getInt("donor_id") + "\t"
+                            + rs.getString("donor_name") + "\t"
+                            + rs.getString("blood_group") + "\t"
+                            + rs.getString("status") + "\n");
+                }
+
+                JTextArea area = new JTextArea(data.toString(), 15, 40);
+                area.setFont(new Font("Arial", Font.PLAIN, 14));
+                JOptionPane.showMessageDialog(this, new JScrollPane(area));
+
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage());
+            }
+        }
+    }
+
+    public static void main(String[] args) {
+        new Blood();
+    }
+}
